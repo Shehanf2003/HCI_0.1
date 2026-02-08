@@ -1,42 +1,73 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useLayoutEffect, Suspense } from 'react'
+import { useGLTF } from '@react-three/drei'
 import { useConfiguratorStore } from '../../store/store'
 
-/*
-  Car Component
-  -------------
-  This component currently renders a placeholder mesh (Box) to demonstrate the
-  connection between the Zustand store and the 3D scene.
+const TARGET_MATERIAL_NAME = 'Body_Paint'
 
-  To replace this with a GLTF model:
-  1. Use the `useGLTF` hook from `@react-three/drei`.
-  2. Load your model file (e.g., '/models/car.glb').
-  3. Traverse the model's nodes or access specific materials to apply the color.
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { hasError: false }
+  }
 
-  Example:
-  const { nodes, materials } = useGLTF('/car.glb')
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
 
-  // Inside the return:
-  <primitive object={nodes.Scene} />
+  componentDidCatch(error, errorInfo) {
+    console.error('Error loading model:', error, errorInfo)
+  }
 
-  // Apply color:
-  useEffect(() => {
-    if (materials.Body) materials.Body.color.set(carColor)
-  }, [carColor])
-*/
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback
+    }
 
-export const Car = (props) => {
-  // Access the carColor from the store
+    return this.props.children
+  }
+}
+
+const CarModel = ({ scale = 1, ...props }) => {
+  const { scene, nodes, materials } = useGLTF('/models/camry.glb')
   const carColor = useConfiguratorStore((state) => state.carColor)
 
-  // Reference to the mesh (optional, for animations or direct manipulation)
-  const meshRef = useRef()
+  useEffect(() => {
+    console.log('Model loaded:', { nodes, materials })
+  }, [nodes, materials])
 
+  useLayoutEffect(() => {
+    const targetMaterial = materials[TARGET_MATERIAL_NAME]
+    if (targetMaterial) {
+      targetMaterial.color.set(carColor)
+    } else {
+      // If the material name is incorrect, we might want to log it to help debugging
+      // console.warn(`Material "${TARGET_MATERIAL_NAME}" not found in model.`)
+    }
+  }, [materials, carColor])
+
+  return <primitive object={scene} scale={scale} {...props} />
+}
+
+export const Car = (props) => {
   return (
-    <mesh ref={meshRef} {...props}>
-      {/* BoxGeometry: args = [width, height, depth] */}
-      <boxGeometry args={[2, 1, 4]} />
-      {/* MeshStandardMaterial reacts to light */}
-      <meshStandardMaterial color={carColor} />
-    </mesh>
+    <ErrorBoundary
+      fallback={
+        <mesh>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="red" />
+        </mesh>
+      }
+    >
+      <Suspense
+        fallback={
+          <mesh>
+            <boxGeometry args={[1, 1, 1]} />
+            <meshStandardMaterial color="gray" wireframe />
+          </mesh>
+        }
+      >
+        <CarModel {...props} />
+      </Suspense>
+    </ErrorBoundary>
   )
 }
